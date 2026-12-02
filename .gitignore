@@ -1,0 +1,30 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Environment & Secrets
+.env
+
+# SQLite Databases & Uploaded Images
+*.db
+data/*
+!data/.gitkeep
+uploads/*
+!uploads/.gitkeep
+
+# PyTorch checkpoints (ONNX model in ml/outputs/agriguard_model.onnx is tracked for Render)
+*.pt
+ml/outputs/*.pt
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
