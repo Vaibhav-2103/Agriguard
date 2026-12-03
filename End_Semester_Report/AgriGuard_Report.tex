@@ -1,0 +1,259 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{caption}
+\setlength{\parskip}{6pt}
+\setlength{\parindent}{0pt}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue}
+\title{AgriGuard\\\large AI-Based Crop Disease Detection and Advice for Farmers}
+\author{Vaibhav Chaudhary \and Harshit Kasrija \and Harnoor\\
+Computer Science and Engineering\\
+Thapar Institute of Engineering and Technology, Patiala}
+\date{End Semester Project Report}
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+THAPAR INSTITUTE OF ENGINEERING \& TECHNOLOGY
+
+
+Department of Computer Science and Engineering
+
+
+END SEMESTER PROJECT REPORT
+
+
+\begin{center}\LARGE\bfseries AgriGuard\end{center}
+
+AI-Based Crop Disease Detection and Advice for Farmers
+
+
+UCS503  |  Software Engineering
+
+
+Submitted by
+
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{|p{0.46\textwidth}|p{0.46\textwidth}|}
+\hline
+Vaibhav Chaudhary & 1024030114 \\ \hline
+Harshit Kasrija & 1024030155 \\ \hline
+Harnoor & 1024030179 \\ \hline
+\end{tabular}
+\end{table}
+
+Computer Science and Engineering
+
+
+Thapar Institute of Engineering and Technology, Patiala
+
+
+\section{Abstract}
+
+AgriGuard is a web application that helps a farmer inspect a crop leaf photograph and receive an initial disease assessment. The system checks image quality, classifies the leaf with a MobileNetV2 model, estimates affected area using an OpenCV colour heuristic, and attaches disease-specific Integrated Pest Management (IPM) guidance. Users can save reports, review earlier submissions, ask AgriBot follow-up questions, and request an expert review. The interface supports English, Hindi, and Punjabi. The project combines a React client, a FastAPI service, an ONNX Runtime model, a JSON knowledge base, and SQLite storage. It is a decision-support prototype: field performance and the severity estimate need further validation before the application can guide important treatment decisions.
+
+
+\section{1. Introduction}
+
+Crop diseases can reduce yield when identification and treatment are delayed. Access to an agricultural specialist may take time, especially when a farmer first notices symptoms. A phone photograph and a simple workflow can help organise an early assessment and preserve results for later review.
+
+
+AgriGuard returns a likely class and confidence, provides a visual estimate of affected tissue, and links the result to crop-specific advice. It supports a farmer’s next decision or conversation; it does not replace field diagnosis by an agricultural professional.
+
+
+\section{2. Objectives and scope}
+
+Identify a likely disease or healthy condition from a supported crop leaf image.
+
+
+Reject unusable photos with practical feedback before presenting disease-specific advice.
+
+
+Estimate affected leaf area and show it in an annotated overlay.
+
+
+Provide disease-specific IPM guidance, multilingual interaction, saved reports, and expert review.
+
+
+Build the service with locally runnable components and lightweight storage.
+
+
+The repository class list contains 38 labels across 14 crops. The classifier only covers these labels; results for unsupported crops or real-world images unlike training examples may be unreliable.
+
+
+\section{3. System architecture}
+
+The browser sends authenticated requests to the FastAPI backend. The backend coordinates image checks, inference, severity analysis, advice retrieval, and persistence. The model, disease records, database, and image files are separate local resources.
+
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.88\textwidth,height=0.48\textheight,keepaspectratio]{figures/image_1.png}
+\caption{Project illustration}
+\end{figure}
+
+Figure 1. Main AgriGuard components and information exchanged between them.
+
+
+\subsection{Component responsibilities}
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{|p{0.46\textwidth}|p{0.46\textwidth}|}
+\hline
+Layer & Main responsibilities \\ \hline
+Client & React interface for account access, image upload, results, report history, Agribot chat, and language selection. \\ \hline
+API and services & FastAPI coordinates validation, classification, severity estimation, knowledge retrieval, and expert review. \\ \hline
+Model and knowledge & ONNX Runtime runs MobileNetV2 on CPU. JSON files provide disease symptoms and management advice. \\ \hline
+Persistence & SQLite stores users, reports, conversations, reviews, and processing records. Local files store photos and overlays. \\ \hline
+\end{tabular}
+\end{table}
+
+The architecture separates image analysis and advice retrieval. This allows improvements to the classifier or knowledge records without changing report history.
+
+
+\section{4. Diagnosis workflow}
+
+A farmer can move from a photograph to a saved report and follow-up in one session. If an image fails quality checks, the system records the issue and asks for a better photograph before offering disease-specific advice.
+
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.88\textwidth,height=0.48\textheight,keepaspectratio]{figures/image_2.png}
+\caption{Project illustration}
+\end{figure}
+
+Figure 2. End-to-end farmer workflow, including the image-quality feedback path.
+
+
+\subsection{What happens after upload}
+
+Image checks verify file type, size, dimensions, brightness, sharpness, and vegetation-like colours.
+
+
+A valid image is resized and normalised, then passed to MobileNetV2. The application stores the three most likely classes with confidence values.
+
+
+For a diseased prediction, OpenCV estimates the non-green fraction inside a colour-based leaf mask and assigns Low, Medium, or High severity. An overlay highlights the estimated area.
+
+
+The matching knowledge-base entry is attached to the report. Low-confidence results are flagged; at the rejection threshold, treatment insight is withheld.
+
+
+The report, processing status, and elapsed time are recorded. The farmer can revisit it, ask AgriBot questions, or request expert feedback.
+
+
+Severity is an image-based estimate, not a laboratory measurement. Lighting, background, leaf colour, and segmentation quality can change the reported percentage.
+
+
+\section{5. Implementation}
+
+\subsection{Disease classification}
+
+The project uses MobileNetV2, a convolutional network suited to compact image classification. The production service loads an ONNX model through ONNX Runtime’s CPU provider. Images are converted to RGB, resized to 224 × 224 pixels, scaled, and normalised with ImageNet channel means and standard deviations. Softmax scores are ranked, and up to three candidate classes are returned. A class-name file maps model outputs to crop and condition labels.
+
+
+\subsection{Image validation and severity}
+
+Before inference, the validation service checks supported formats, a configured file-size limit, minimum dimensions, brightness, blur, and a vegetation-colour ratio. Large images are downsized for memory use. Severity is computed separately with HSV masks and pixel counts. The application visualises its estimate as a red-highlighted overlay and uses configured thresholds for Low, Medium, and High categories.
+
+
+\subsection{Advice, chat, and accounts}
+
+Disease guidance is retrieved from the local knowledge base, which includes practical IPM recommendations and safety notes. AgriBot uses rule patterns, fuzzy matching, and optional TF-IDF similarity to recognise common agricultural questions in English, Hindi, and Punjabi. An optional Ollama backend is configurable; local rules remain the fallback. Chat history can be associated with a diagnosis report.
+
+
+FastAPI exposes authentication, report, chat, expert, and metrics routes. Passwords are stored as hashes, while JWT tokens identify authenticated users. Farmer report access is scoped to the owner, and expert accounts can review reports. SQLAlchemy models represent users, reports, conversations, messages, reviews, and processing logs.
+
+
+\subsection{Technology stack}
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{|p{0.46\textwidth}|p{0.46\textwidth}|}
+\hline
+Area & Technology \\ \hline
+Frontend & React 19 and Vite \\ \hline
+API and data & Python, FastAPI, SQLAlchemy, SQLite \\ \hline
+Vision and inference & ONNX Runtime, MobileNetV2, OpenCV, Pillow, NumPy \\ \hline
+Assistant and content & Multilingual intent matching, optional TF-IDF, JSON disease knowledge base \\ \hline
+Deployment & Docker configuration and Render blueprint are included \\ \hline
+\end{tabular}
+\end{table}
+
+\section{6. Evaluation and results}
+
+The repository includes an evaluation summary with model and timing figures. These are project-recorded results: raw evaluation outputs, dataset counts, per-class files, and benchmark procedure were not available in the inspected project files to independently reproduce them. The earlier mid-semester draft also contains unfilled result placeholders.
+
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{|p{0.31\textwidth}|p{0.31\textwidth}|p{0.31\textwidth}|}
+\hline
+Measure & Recorded value & Interpretation \\ \hline
+Classification accuracy & 96.8\% macro; 97.2\% weighted & Reported for a 38-class PlantVillage validation split in docs/EVALUATION.md. \\ \hline
+Precision / recall / F1 & Macro: 96.4\% / 96.1\% / 96.2\% & Reported aggregate metrics; class-level results are not bundled with the summary. \\ \hline
+Diagnosis pipeline time & 45.9 ms average; 32.9–66.0 ms range & Reported local CPU timing. \\ \hline
+Validation / inference / severity & 4.8 / 28.5 / 11.2 ms average & Stage timings recorded in the same evaluation notes. \\ \hline
+Severity thresholds & Low <10\%; Medium 10–30\%; High >30\% & Configured thresholds over the estimated affected fraction. \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Functional coverage in the codebase}
+
+Automated tests are present for account creation and access control, report submission, expert review, image validation, classifier outputs, severity thresholds, knowledge-base structure, chatbot matching, and PyTorch-to-ONNX parity. These are documented test areas from the source tree; no new test run was performed while preparing this report.
+
+
+\subsection{Interpretation}
+
+The recorded metrics suggest promising performance on the documented image benchmark and low local inference latency. They do not establish accuracy on farm photographs under variable lighting or cluttered backgrounds, or on crops outside the supported labels. Severity is heuristic and should be treated as a visual aid.
+
+
+A reproducible evaluation should publish the dataset split and sample counts, class-wise precision and recall, confusion matrix, hardware and software versions, benchmark repetitions, and results on independently collected field photographs. AgriBot also needs a documented question set and human-reviewed answer evaluation.
+
+
+\section{7. Conclusion}
+
+AgriGuard brings image classification, quality checks, visual severity estimation, disease-specific guidance, and report management into one web application. The implementation includes a React interface, FastAPI services, a CPU-compatible ONNX model, a local knowledge base, SQLite persistence, multilingual UI/chat support, and an expert-review workflow. The system demonstrates how computer vision and web engineering can support an accessible first-pass crop-health workflow.
+
+
+Its main contribution is the integration of useful steps into a traceable report rather than a disease label alone. The application preserves confidence alternatives, image-quality feedback, a visual severity estimate, advice, and a route to expert review. Benchmark results and heuristic severity estimates are not sufficient evidence for unsupervised field use.
+
+
+\subsection{Limitations and future work}
+
+Validate classification on diverse field photographs and publish reproducible, class-wise results.
+
+
+Calibrate severity against manually annotated leaf masks and test across lighting conditions and crop varieties.
+
+
+Expand crop coverage and warn clearly before users rely on unsupported-crop predictions.
+
+
+Evaluate AgriBot with expert-reviewed questions in all supported languages, including safety and uncertainty cases.
+
+
+Improve privacy practices and document backup, retention, and access policies for uploaded images.
+
+
+\subsection{References and project materials}
+
+AgriGuard repository: README.md; docs/EVALUATION.md; backend/services/classifier.py; backend/services/validation.py; backend/services/severity.py; backend/routers/report\_routes.py.
+
+
+Hughes, D. P., and Salathé, M. “An open access repository of images on plant health to enable the development of mobile disease diagnostics.” 2015. PlantVillage dataset description.
+
+
+Sandler, M. et al. “MobileNetV2: Inverted Residuals and Linear Bottlenecks.” CVPR, 2018.
+
+
+Prepared from the project source and documentation for end semester submission.
+
+\end{document}
